@@ -175,6 +175,29 @@
             color: var(--text-secondary);
         }
 
+        .engine-toggle {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            color: var(--text-secondary);
+            border-radius: 50%;
+            width: 32px;
+            height: 32px;
+            padding: 0;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            margin-right: 6px;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+        }
+        .engine-toggle:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: var(--text-primary);
+        }
+
         /* Grid Layout */
         .container {
             width: 100%;
@@ -490,11 +513,12 @@
             </div>
         </div>
         <div class="header-right search-container">
-            <form class="search-box" action="https://www.google.com/search" method="get" target="_blank">
+            <form class="search-box" id="search-form" action="https://www.google.com/search" method="get" target="_blank">
                 <div class="search-icon">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                 </div>
-                <input type="text" name="q" class="search-input" placeholder="使用 Google 搜索全网..." autocomplete="off">
+                <input type="text" name="q" id="search-input" class="search-input" placeholder="使用 Google 搜索全网..." autocomplete="off">
+                <button type="button" class="engine-toggle" id="engine-toggle" title="点击切换搜索引擎">G</button>
             </form>
         </div>
     </header>
@@ -719,7 +743,11 @@
                 
             customHeader.innerHTML = `
                 <h2 class="category-title">✨ 收藏夹</h2>
-                ${btnHtml}
+                <div style="display: flex; gap: 8px;">
+                    <button id="importBtn" class="btn-system" style="margin: 0;" title="导入书签"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg></button>
+                    <button id="exportBtn" class="btn-system" style="margin: 0;" title="导出书签"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="17 8 12 3 7 8"></polyline><line x1="12" y1="3" x2="12" y2="15"></line></svg></button>
+                    ${btnHtml}
+                </div>
             `;
             
             const editBtn = customHeader.querySelector('#editBtn');
@@ -731,6 +759,58 @@
                     document.body.classList.remove('edit-mode');
                 }
                 render();
+            });
+
+            const importBtn = customHeader.querySelector('#importBtn');
+            importBtn.addEventListener('click', () => {
+                const input = document.createElement('input');
+                input.type = 'file';
+                input.accept = '.json';
+                input.onchange = (e) => {
+                    const file = e.target.files[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        try {
+                            const importedData = JSON.parse(event.target.result);
+                            if (Array.isArray(importedData)) {
+                                const validData = importedData.filter(item => item.name && item.url);
+                                if (validData.length > 0) {
+                                    if (confirm(`成功读取 ${validData.length} 个书签。\n\n点击"确定"覆盖当前书签，点击"取消"追加到当前书签后。`)) {
+                                        customData = validData;
+                                    } else {
+                                        customData = customData.concat(validData);
+                                    }
+                                    saveData();
+                                    render();
+                                    alert('导入成功！');
+                                } else {
+                                    alert('导入失败：未发现有效的书签数据。');
+                                }
+                            } else {
+                                alert('导入失败：文件格式不正确。');
+                            }
+                        } catch (err) {
+                            alert('导入失败：无法解析 JSON 文件。');
+                        }
+                    };
+                    reader.readAsText(file);
+                };
+                input.click();
+            });
+
+            const exportBtn = customHeader.querySelector('#exportBtn');
+            exportBtn.addEventListener('click', () => {
+                const dataStr = JSON.stringify(customData, null, 2);
+                const blob = new Blob([dataStr], { type: "application/json" });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = "zjuers_bookmarks.json";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
             });
             
             customCard.appendChild(customHeader);
@@ -900,6 +980,37 @@
             if(e.key === 'Enter') document.getElementById('modalSaveBtn').click();
             if(e.key === 'Escape') closeModal();
         });
+
+        const engineToggle = document.getElementById('engine-toggle');
+        const searchForm = document.getElementById('search-form');
+        const searchInput = document.getElementById('search-input');
+        
+        let currentEngine = 'google';
+        const engines = {
+            google: {
+                name: 'Google',
+                shortName: 'G',
+                action: 'https://www.google.com/search',
+                placeholder: '使用 Google 搜索全网...'
+            },
+            bing: {
+                name: 'Bing',
+                shortName: 'B',
+                action: 'https://cn.bing.com/search',
+                placeholder: '使用 Bing 搜索全网...'
+            }
+        };
+
+        if(engineToggle) {
+            engineToggle.addEventListener('click', (e) => {
+                e.preventDefault();
+                currentEngine = currentEngine === 'google' ? 'bing' : 'google';
+                const engine = engines[currentEngine];
+                engineToggle.textContent = engine.shortName;
+                searchForm.action = engine.action;
+                searchInput.placeholder = engine.placeholder;
+            });
+        }
 
         init();
 
