@@ -368,7 +368,7 @@
             display: none;
             position: fixed;
             top: 0; left: 0; right: 0; bottom: 0;
-            background: rgba(255, 255, 255, 0.4); /* Light overlay */
+            background: rgba(0, 0, 0, 0.6); /* Dark overlay */
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             z-index: 1000;
@@ -384,15 +384,15 @@
         }
 
         .modal {
-            background: rgba(255, 255, 255, 0.85); /* Light modal bg */
+            background: var(--card-bg); /* Dark modal bg matching theme */
             backdrop-filter: blur(40px);
             -webkit-backdrop-filter: blur(40px);
-            border: 1px solid rgba(255, 255, 255, 0.9);
+            border: 1px solid var(--card-border);
             border-radius: var(--card-radius); /* Shape lock */
             width: 100%;
             max-width: 320px;
             padding: 24px;
-            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.8), inset 0 0 20px rgba(255, 255, 255, 0.4);
+            box-shadow: 0 24px 48px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.1);
             transform: scale(0.95);
             transition: transform 0.3s cubic-bezier(0.16, 1, 0.3, 1);
             text-align: center;
@@ -418,20 +418,21 @@
         .form-control {
             width: 100%;
             padding: 12px;
-            background: rgba(0, 0, 0, 0.03); /* Light grey bg */
-            border: 1px solid rgba(0, 0, 0, 0.1); /* Light border */
+            background: rgba(255, 255, 255, 0.05); /* Dark theme inputs */
+            border: 1px solid rgba(255, 255, 255, 0.1);
             border-radius: var(--item-radius); /* Shape lock */
             color: var(--text-primary);
             font-size: 15px;
             box-sizing: border-box;
             outline: none;
             margin-bottom: 12px;
-            transition: border-color 0.2s;
+            transition: all 0.2s;
         }
         
         .form-control:focus {
             border-color: var(--accent-color);
-            background: rgba(255, 255, 255, 0.8);
+            background: rgba(255, 255, 255, 0.1);
+            box-shadow: 0 0 0 2px rgba(255, 117, 140, 0.2);
         }
         
         .form-control::placeholder {
@@ -460,7 +461,7 @@
         }
         
         .btn-modal-cancel {
-            background: rgba(0, 0, 0, 0.05); /* Light mode cancel */
+            background: rgba(255, 255, 255, 0.1); /* Dark mode cancel */
             color: var(--text-primary);
         }
         
@@ -740,12 +741,54 @@
             customData.forEach((link, linkIndex) => {
                 const wrapper = document.createElement('div');
                 wrapper.className = 'link-wrapper';
+                
+                if (isEditMode) {
+                    wrapper.draggable = true;
+                    wrapper.style.cursor = 'grab';
+                    
+                    wrapper.addEventListener('dragstart', (e) => {
+                        e.dataTransfer.setData('text/plain', linkIndex);
+                        e.dataTransfer.effectAllowed = 'move';
+                        wrapper.style.opacity = '0.4';
+                    });
+                    
+                    wrapper.addEventListener('dragend', () => {
+                        wrapper.style.opacity = '1';
+                        document.querySelectorAll('.link-wrapper').forEach(el => el.style.borderLeft = '');
+                    });
+                    
+                    wrapper.addEventListener('dragover', (e) => {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                        wrapper.style.borderLeft = '2px solid var(--accent-color)';
+                    });
+                    
+                    wrapper.addEventListener('dragleave', () => {
+                        wrapper.style.borderLeft = '';
+                    });
+                    
+                    wrapper.addEventListener('drop', (e) => {
+                        e.preventDefault();
+                        wrapper.style.borderLeft = '';
+                        const draggedIndex = parseInt(e.dataTransfer.getData('text/plain'), 10);
+                        if (!isNaN(draggedIndex) && draggedIndex !== linkIndex) {
+                            const item = customData.splice(draggedIndex, 1)[0];
+                            customData.splice(linkIndex, 0, item);
+                            saveData();
+                            render();
+                        }
+                    });
+                }
 
                 const a = document.createElement('a');
                 a.className = 'link-item';
                 a.href = link.url;
                 a.textContent = link.name;
-                a.target = '_blank';
+                if (isEditMode) {
+                    a.onclick = (e) => e.preventDefault(); // Prevent accidental clicks while dragging
+                } else {
+                    a.target = '_blank';
+                }
                 
                 const delBtn = document.createElement('button');
                 delBtn.className = 'delete-btn';
